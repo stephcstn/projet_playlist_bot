@@ -1,6 +1,7 @@
 package fr.univ_poitiers.projet_playlist.controller;
 
-import fr.univ_poitiers.projet_playlist.service.GoogleSheetsService;
+import fr.univ_poitiers.projet_playlist.dto.TrackDto;
+import fr.univ_poitiers.projet_playlist.service.TrackService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,10 +15,10 @@ import java.util.List;
 public class TrackController {
 
     @Autowired
-    private GoogleSheetsService googleSheetsService;
+    private TrackService trackService;
 
     @GetMapping
-    public List<List<Object>> getAllTracks() throws IOException {
-        return googleSheetsService.readRange("Tracks!A2:I");
+    public List<TrackDto> getAllTracks() throws IOException {
+        return trackService.getAllTracks();
     }
 }
