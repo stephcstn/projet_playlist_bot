@@ -9,6 +9,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
@@ -35,6 +36,10 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     @Autowired
     private UserService userService;
+
+    // Récupération de l'URL Front-End
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     private static final String GUILD_ID = "1567927102177546341";
     private static final String ADMIN_ROLE_ID = "1567927663077752913";
@@ -68,7 +73,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         cookie.setMaxAge(7 * 24 * 60 * 60);
         response.addCookie(cookie);
 
-        response.sendRedirect("/");
+        response.sendRedirect(frontendUrl);
     }
 
     private boolean checkDiscordRole(String accessToken) {

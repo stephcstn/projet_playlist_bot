@@ -25,4 +25,9 @@ public class SessionTokenService {
 
         return sessionToken;
     }
+
+    public void deleteSession(String token) {
+        sessionTokenRepository.findByToken(token)
+                .ifPresent(sessionTokenRepository::delete);
+    }
 }
