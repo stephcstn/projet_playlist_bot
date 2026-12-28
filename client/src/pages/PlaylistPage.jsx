@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TrackModal } from "../components/TrackModal";
 
 const API_URL = "http://localhost:8080";
 
@@ -8,6 +9,7 @@ export function PlaylistPage() {
     const [error, setError] = useState(null);
     const [artistFilter, setArtistFilter] = useState("");
     const [proposerFilter, setProposerFilter] = useState("");
+    const [selectedTrack, setSelectedTrack] = useState(null);
 
     useEffect(() => {
         fetch(`${API_URL}/api/tracks`, { credentials: "include" })
@@ -57,25 +59,33 @@ export function PlaylistPage() {
             ) : (
                 <ul className="space-y-3">
                     {filteredTracks.map((track) => (
-                        <li
-                            key={track.id}
-                            className="bg-slate-800 border border-slate-700 rounded-lg p-4 flex items-center justify-between"
-                        >
-                            <div>
-                                <p className="font-semibold text-white">{track.title}</p>
-                                <p className="text-sm text-slate-400">
-                                    {track.artist} · proposé par{" "}
-                                    <span className="text-slate-300">{track.proposerUsername}</span>
-                                </p>
-                            </div>
+                        <li key={track.id}>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedTrack(track)}
+                                className="w-full text-left bg-slate-800 border border-slate-700 hover:border-indigo-500/60 hover:bg-slate-700/60 rounded-lg p-4 flex items-center justify-between gap-4 transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <div>
+                                    <p className="font-semibold text-white">{track.title}</p>
+                                    <p className="text-sm text-slate-400">
+                                        {track.artist} · proposé par{" "}
+                                        <span className="text-slate-300">{track.proposerUsername}</span>
+                                    </p>
+                                </div>
 
-                            <span className="bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-full text-sm font-medium">
-                {track.votes} vote{track.votes > 1 ? "s" : ""}
-              </span>
+                                <span className="bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-full text-sm font-medium shrink-0">
+                                    {track.votes} vote{track.votes > 1 ? "s" : ""}
+                                </span>
+                            </button>
                         </li>
                     ))}
                 </ul>
             )}
+
+            <TrackModal
+                track={selectedTrack}
+                onClose={() => setSelectedTrack(null)}
+            />
         </section>
     );
 }
