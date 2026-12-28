@@ -1,0 +1,13 @@
+import { config } from "../config.js";
+import { createPlaylistCommand } from "./playlist.js";
+import { createTopCommand } from "./top.js";
+
+/**
+ * Construit la liste des commandes slash du bot avec le préfixe configuré.
+ */
+export function buildCommands(prefix = config.commandPrefix) {
+    return [
+        createPlaylistCommand(prefix),
+        createTopCommand(prefix),
+    ];
+}
