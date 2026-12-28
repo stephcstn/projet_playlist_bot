@@ -30,4 +30,10 @@ public class SessionTokenService {
         sessionTokenRepository.findByToken(token)
                 .ifPresent(sessionTokenRepository::delete);
     }
+
+    public int revokeAllSessionsForUser(String discordId) {
+        var sessions = sessionTokenRepository.findAllByUserDiscordId(discordId);
+        sessionTokenRepository.deleteAll(sessions);
+        return sessions.size();
+    }
 }

@@ -31,7 +31,7 @@ public class User {
 
         authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
 
-        if ("ADMIN".equals(this.role)) {
+        if ("ADMIN".equalsIgnoreCase(this.role)) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
         }
 

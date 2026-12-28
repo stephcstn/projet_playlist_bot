@@ -62,7 +62,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         // Interroger l'API Discord pour récupérer les rôles du serveur
         boolean isAdmin = checkDiscordRole(accessToken);
 
-        String role = isAdmin ? "ADMIN" : "USER";
+        String role = isAdmin ? "admin" : "user";
         User user = userService.saveUser(username, role, discordId);
 
         SessionToken sessionToken = sessionTokenService.createSession(user);

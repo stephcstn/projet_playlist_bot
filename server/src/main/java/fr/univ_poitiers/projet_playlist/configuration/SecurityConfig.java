@@ -92,6 +92,14 @@ public class SecurityConfig {
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                                 request -> request.getRequestURI().startsWith("/api/")
                         )
+                        .defaultAccessDeniedHandlerFor(
+                                (request, response, accessDeniedException) -> {
+                                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                                    response.setContentType("application/json;charset=UTF-8");
+                                    response.getWriter().write("{\"error\":\"Accès réservé aux administrateurs.\"}");
+                                },
+                                request -> request.getRequestURI().startsWith("/api/")
+                        )
                 )
 
                 .oauth2Login(oauth2 -> oauth2
