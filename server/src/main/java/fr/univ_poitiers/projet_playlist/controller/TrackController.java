@@ -33,9 +33,29 @@ public class TrackController {
 
     public record ProposalResponse(TrackDto track, long usedThisWeek, int weeklyQuota) {}
 
+    public record VoteResponse(String voteId, TrackDto track) {}
+
+    public record UnvoteResponse(TrackDto track) {}
+
     @GetMapping
     public List<TrackDto> getAllTracks() throws IOException {
         return trackService.getAllTracks();
+    }
+
+    @GetMapping("/votes/me")
+    public ResponseEntity<?> getMyVotes(@AuthenticationPrincipal User user) throws IOException {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("UNAUTHORIZED", "Connexion requise pour consulter tes votes."));
+        }
+
+        String discordId = clean(user.getDiscordId());
+        if (discordId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("MISSING_DISCORD_ID", "Identifiant Discord introuvable sur ton compte."));
+        }
+
+        return ResponseEntity.ok(trackService.getVotedTrackIds(discordId));
     }
 
     @PostMapping
@@ -106,6 +126,72 @@ public class TrackController {
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("TRACK_NOT_FOUND", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{trackId}/vote")
+    public ResponseEntity<?> voteForTrack(
+            @AuthenticationPrincipal User user,
+            @PathVariable String trackId
+    ) throws IOException {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("UNAUTHORIZED", "Connexion requise pour voter."));
+        }
+        String discordId = clean(user.getDiscordId());
+        if (discordId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("MISSING_DISCORD_ID", "Identifiant Discord introuvable sur ton compte."));
+        }
+        String id = clean(trackId);
+        if (id.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponse("INVALID_INPUT", "Identifiant de morceau invalide."));
+        }
+        try {
+            TrackService.VoteResult result = trackService.voteForTrackById(id, discordId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new VoteResponse(result.voteId(), result.track()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse("TRACK_NOT_FOUND", e.getMessage()));
+        } catch (TrackService.SelfVoteException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("SELF_VOTE_FORBIDDEN", e.getMessage()));
+        } catch (TrackService.DuplicateVoteException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorResponse("ALREADY_VOTED", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{trackId}/vote")
+    public ResponseEntity<?> removeVote(
+            @AuthenticationPrincipal User user,
+            @PathVariable String trackId
+    ) throws IOException {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("UNAUTHORIZED", "Connexion requise pour retirer ton vote."));
+        }
+        String discordId = clean(user.getDiscordId());
+        if (discordId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("MISSING_DISCORD_ID", "Identifiant Discord introuvable sur ton compte."));
+        }
+        String id = clean(trackId);
+        if (id.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponse("INVALID_INPUT", "Identifiant de morceau invalide."));
+        }
+        try {
+            TrackDto updated = trackService.removeVote(id, discordId);
+            return ResponseEntity.ok(new UnvoteResponse(updated));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse("TRACK_NOT_FOUND", e.getMessage()));
+        } catch (TrackService.VoteNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse("VOTE_NOT_FOUND", e.getMessage()));
         }
     }
 

@@ -65,7 +65,7 @@ function App() {
                         }
                     />
 
-                    <Route path="/playlist" element={<PlaylistPage />} />
+                    <Route path="/playlist" element={<PlaylistPage user={user} />} />
 
                     <Route
                         path="/modifier"
