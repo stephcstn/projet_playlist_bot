@@ -10,7 +10,16 @@ function formatDate(value) {
         ...(hasTime ? { timeStyle: "short" } : {}),
     });
 }
-export function TrackModal({ track, onClose }) {
+
+export function TrackModal({
+    track,
+    onClose,
+    user,
+    hasVoted = false,
+    voting = false,
+    onToggleVote,
+    voteError = null,
+}) {
     useEffect(() => {
         if (!track) return;
         const handleKeyDown = (e) => {
@@ -21,7 +30,14 @@ export function TrackModal({ track, onClose }) {
         document.addEventListener("keydown", handleKeyDown);
         return () => document.removeEventListener("keydown", handleKeyDown);
     }, [track, onClose]);
+
     if (!track) return null;
+
+    const currentDiscordId = (user?.discordId || "").trim();
+    const isOwner =
+        Boolean(currentDiscordId) &&
+        (track.proposerDiscordId || "").trim() === currentDiscordId;
+
     return (
         <div
             className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
@@ -92,7 +108,42 @@ export function TrackModal({ track, onClose }) {
                     </div>
                 </dl>
 
-                <div className="pt-2 flex justify-end">
+                {voteError && (
+                    <p
+                        role="alert"
+                        className="text-sm rounded-lg px-3 py-2 border bg-red-600/15 text-red-300 border-red-500/30"
+                    >
+                        {voteError}
+                    </p>
+                )}
+
+                <div className="pt-2 flex items-center justify-between gap-3">
+                    <div>
+                        {user && isOwner && (
+                            <span className="text-xs text-slate-400">
+                                Ta proposition (auto-vote désactivé)
+                            </span>
+                        )}
+                        {user && !isOwner && onToggleVote && (
+                            <button
+                                type="button"
+                                disabled={voting}
+                                onClick={() => onToggleVote(track)}
+                                className={`text-sm font-medium px-4 py-2 rounded-lg transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    hasVoted
+                                        ? "bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30"
+                                        : "bg-indigo-600 hover:bg-indigo-500 text-white"
+                                }`}
+                            >
+                                {voting
+                                    ? "Mise à jour..."
+                                    : hasVoted
+                                        ? "Retirer mon vote"
+                                        : "Voter"}
+                            </button>
+                        )}
+                    </div>
+
                     <button
                         type="button"
                         onClick={onClose}
