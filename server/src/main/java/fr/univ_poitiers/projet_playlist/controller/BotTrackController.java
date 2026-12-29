@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Optional;
+import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/bot")
@@ -88,6 +90,60 @@ public class BotTrackController {
         TrackDto created = trackService.addTrack(title, artist, discordId, user.getUsername(), currentWeek);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ProposalResponse(created, usedThisWeek + 1, weeklyQuota));
+    }
+
+    public record VoteRequest(String discordId, String query) {}
+
+    public record VoteResponse(String voteId, TrackDto track) {}
+
+    public record AmbiguousTrackResponse(String code, String message, List<TrackDto> candidates) {}
+
+    @PostMapping("/votes")
+    public ResponseEntity<?> voteTrack(
+            @RequestHeader(value = "X-Bot-Api-Key", required = false) String apiKey,
+            @RequestBody VoteRequest request
+    ) throws IOException {
+        if (!isValidApiKey(apiKey)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("INVALID_BOT_KEY", "Clé API du bot invalide ou non configurée."));
+        }
+        String discordId = clean(request.discordId());
+        String query = clean(request.query());
+        if (discordId.isEmpty() || query.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponse("INVALID_INPUT", "L'identifiant Discord et le morceau (ID ou titre) sont obligatoires."));
+        }
+        if (query.length() > MAX_FIELD_LENGTH) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponse("INVALID_INPUT", "La recherche doit faire au maximum " + MAX_FIELD_LENGTH + " caractères."));
+        }
+        Optional<User> userOpt = userRepository.findByDiscordId(discordId);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("ACCOUNT_NOT_LINKED", "Aucun compte lié trouvé. Connecte-toi d'abord sur le site avec Discord."));
+        }
+        User user = userOpt.get();
+        if (!sessionTokenService.hasValidSession(user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("TOKEN_EXPIRED", "Ta session a expiré. Reconnecte-toi sur le site avec Discord pour renouveler ton token."));
+        }
+        try {
+            TrackService.VoteResult result = trackService.voteForTrack(query, discordId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new VoteResponse(result.voteId(), result.track()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse("TRACK_NOT_FOUND", e.getMessage()));
+        } catch (TrackService.SelfVoteException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse("SELF_VOTE_FORBIDDEN", e.getMessage()));
+        } catch (TrackService.DuplicateVoteException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorResponse("ALREADY_VOTED", e.getMessage()));
+        } catch (TrackService.AmbiguousTrackException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new AmbiguousTrackResponse("AMBIGUOUS_TRACK", e.getMessage(), e.getCandidates()));
+        }
     }
 
     private boolean isValidApiKey(String providedKey) {
