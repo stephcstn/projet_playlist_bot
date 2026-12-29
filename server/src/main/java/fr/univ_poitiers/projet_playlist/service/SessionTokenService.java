@@ -36,4 +36,9 @@ public class SessionTokenService {
         sessionTokenRepository.deleteAll(sessions);
         return sessions.size();
     }
+
+    public boolean hasValidSession(User user) {
+        return sessionTokenRepository.findByUser(user).stream()
+                .anyMatch(token -> !token.isExpired());
+    }
 }

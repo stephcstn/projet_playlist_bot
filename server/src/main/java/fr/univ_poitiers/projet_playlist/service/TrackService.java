@@ -11,6 +11,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.WeekFields;
+import java.util.UUID;
 
 @Service
 public class TrackService {
@@ -120,5 +125,42 @@ public class TrackService {
         return index < row.size() && row.get(index) != null
                 ? row.get(index).toString()
                 : "";
+    }
+
+    public String getCurrentWeek() {
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Paris"));
+        int weekYear = today.get(WeekFields.ISO.weekBasedYear());
+        int weekNumber = today.get(WeekFields.ISO.weekOfWeekBasedYear());
+        return String.format("%d-W%02d", weekYear, weekNumber);
+    }
+
+    public long countUserTracksInWeek(String discordId, String week) throws IOException {
+        List<List<Object>> trackRows = sheetsService.readRange("Tracks!A2:I");
+        return trackRows.stream()
+                .filter(row -> discordId.equals(getCell(row, 3)) && week.equals(getCell(row, 5)))
+                .count();
+    }
+
+    public TrackDto addTrack(String title, String artist, String discordId, String username, String week) throws IOException {
+        String id = UUID.randomUUID().toString();
+        String now = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        boolean inWeeklyPlaylist = true;
+        List<Object> row = List.of(
+                asText(id),
+                asText(title),
+                asText(artist),
+                asText(discordId),
+                asText(username),
+                asText(week),
+                inWeeklyPlaylist,
+                asText(now),
+                asText(now)
+        );
+        sheetsService.appendRow("Tracks!A:I", row);
+        return new TrackDto(id, title, artist, discordId, username, week, inWeeklyPlaylist, now, now, 0L);
+    }
+
+    private String asText(String value) {
+        return value == null ? "" : "'" + value;
     }
 }

@@ -83,6 +83,9 @@ public class SecurityConfig {
                         // Liste et fiches des morceaux visibles sans être connecté
                         .requestMatchers(HttpMethod.GET, "/api/tracks/**").permitAll()
 
+                        // Endpoint appelé par le bot Discord (protégé par l'en-tête X-Bot-Api-Key)
+                        .requestMatchers(HttpMethod.POST, "/api/bot/tracks").permitAll()
+
                         // Le reste nécessite le token de session
                         .anyRequest().authenticated()
                 )

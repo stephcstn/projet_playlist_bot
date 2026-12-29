@@ -13,6 +13,7 @@ export const config = {
     discordClientId: process.env.DISCORD_CLIENT_ID?.trim() || "",
     discordGuildId: process.env.DISCORD_GUILD_ID?.trim() || "",
     apiUrl: (process.env.API_URL || "http://localhost:8080").replace(/\/+$/, ""),
+    botApiKey: process.env.BOT_API_KEY?.trim() || "",
     commandPrefix: rawPrefix,
 };
 
