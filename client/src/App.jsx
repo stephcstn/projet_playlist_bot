@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { PlaylistPage } from "./pages/PlaylistPage";
+import { ModifierPage } from "./pages/ModifierPage";
 
 const API_URL = "http://localhost:8080";
 
@@ -70,12 +71,7 @@ function App() {
                         path="/modifier"
                         element={
                             user ? (
-                                <section>
-                                    <h2 className="text-2xl font-bold mb-4">
-                                        Proposer & gérer mes morceaux
-                                    </h2>
-                                    <p className="text-slate-400">Formulaire d'édition à venir...</p>
-                                </section>
+                                <ModifierPage user={user} />
                             ) : (
                                 <Navigate to="/" replace />
                             )
