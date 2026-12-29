@@ -73,13 +73,10 @@ export function formatVotes(count) {
 }
 
 /**
- * Retourne l'icône de rang pour le classement.
+ * Retourne le rang formaté pour le classement (1., 2., 3., ...).
  */
 export function formatRank(index) {
-    if (index === 0) return "🥇";
-    if (index === 1) return "🥈";
-    if (index === 2) return "🥉";
-    return `**#${index + 1}**`;
+    return `**${index + 1}.**`;
 }
 
 /**

@@ -109,11 +109,11 @@ describe("helpers de formatage", () => {
         assert.equal(formatVotes(5), "5 votes");
     });
 
-    it("retourne les médailles pour le top 3", () => {
-        assert.equal(formatRank(0), "🥇");
-        assert.equal(formatRank(1), "🥈");
-        assert.equal(formatRank(2), "🥉");
-        assert.equal(formatRank(3), "**#4**");
+    it("formate les rangs numérotés", () => {
+        assert.equal(formatRank(0), "**1.**");
+        assert.equal(formatRank(1), "**2.**");
+        assert.equal(formatRank(2), "**3.**");
+        assert.equal(formatRank(3), "**4.**");
     });
 
     it("tronque proprement les descriptions trop longues", () => {
