@@ -36,7 +36,7 @@ export function createPlaylistCommand(prefix) {
 
                 const emptyEmbed = new EmbedBuilder()
                     .setColor(0x6366f1)
-                    .setTitle("🎵 Playlist de la semaine")
+                    .setTitle("Playlist de la semaine")
                     .setDescription(emptyMsg)
                     .setTimestamp();
 
@@ -48,15 +48,15 @@ export function createPlaylistCommand(prefix) {
                 const title = track.title || "Titre inconnu";
                 const artist = track.artist || "Artiste inconnu";
                 const proposer = track.proposerUsername || "Inconnu";
-                return `**${idx + 1}. ${title}** — ${artist}\n↳ Proposé par **${proposer}** · ${formatVotes(track.votes)}`;
+                return `**${idx + 1}. ${title}** ${artist}\n Proposé par **${proposer}** · ${formatVotes(track.votes)}`;
             });
 
             const embed = new EmbedBuilder()
                 .setColor(0x4f46e5)
                 .setTitle(
                     week
-                        ? `🎵 Playlist de la semaine (${week})`
-                        : "🎵 Playlist de la semaine"
+                        ? `Playlist de la semaine (${week})`
+                        : "Playlist de la semaine"
                 )
                 .setDescription(joinLinesWithinLimit(lines))
                 .setFooter({
@@ -69,7 +69,7 @@ export function createPlaylistCommand(prefix) {
             console.error(`[/${name}] Erreur :`, error);
             await interaction.editReply({
                 content:
-                    "❌ Impossible de récupérer la playlist pour le moment. Vérifiez que le serveur backend est bien démarré.",
+                    "Impossible de récupérer la playlist pour le moment. Vérifiez que le serveur backend est bien démarré.",
             });
         }
     }

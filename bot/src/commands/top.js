@@ -51,7 +51,7 @@ export function createTopCommand(prefix) {
 
                 const emptyEmbed = new EmbedBuilder()
                     .setColor(0xf59e0b)
-                    .setTitle("🏆 Top des morceaux")
+                    .setTitle("Top des morceaux")
                     .setDescription(emptyMsg)
                     .setTimestamp();
 
@@ -64,11 +64,11 @@ export function createTopCommand(prefix) {
                 const title = track.title || "Titre inconnu";
                 const artist = track.artist || "Artiste inconnu";
                 const proposer = track.proposerUsername || "Inconnu";
-                const badge = track.inWeeklyPlaylist ? " · 📌 Playlist" : "";
-                return `${rank} **${title}** — ${artist}\n↳ 👍 **${formatVotes(track.votes)}** · Proposé par **${proposer}**${badge}`;
+                const badge = track.inWeeklyPlaylist ? " · Playlist" : "";
+                return `${rank} **${title}**${artist}\n**${formatVotes(track.votes)}** · Proposé par **${proposer}**${badge}`;
             });
 
-            const titleBase = `🏆 Top ${topTracks.length} des morceaux les plus votés`;
+            const titleBase = `Top ${topTracks.length} des morceaux les plus votés`;
             const embed = new EmbedBuilder()
                 .setColor(0xf59e0b)
                 .setTitle(requestedWeek ? `${titleBase} (${requestedWeek})` : titleBase)
@@ -83,7 +83,7 @@ export function createTopCommand(prefix) {
             console.error(`[/${name}] Erreur :`, error);
             await interaction.editReply({
                 content:
-                    "❌ Impossible de récupérer le classement pour le moment. Vérifiez que le serveur backend est bien démarré.",
+                    "Impossible de récupérer le classement pour le moment. Vérifiez que le serveur backend est bien démarré.",
             });
         }
     }
