@@ -166,4 +166,133 @@ class AdminSecurityAndRoleTests {
         User saved = userService.saveUser("charlie", "user", "333");
         assertThat(saved.getRole()).isEqualTo("admin");
     }
+
+    @Test
+    void adminCanUpdateTrackInSpreadsheet() throws Exception {
+        when(googleSheetsService.readRange("Tracks!A2:I")).thenReturn(List.of(
+                List.of("t1", "Old Title", "Old Artist", "222", "bob_user", "2026-W52", "FALSE", "2026-12-28T10:00:00Z", "2026-12-28T10:00:00Z")
+        ));
+        when(googleSheetsService.readRange("Votes!A2:F")).thenReturn(List.of(
+                List.of("v1", "t1", "111", "alice_admin", "2026-W52", "2026-12-28T11:00:00Z")
+        ));
+
+        mockMvc.perform(put("/api/admin/tracks/t1")
+                        .header("Authorization", "Bearer " + adminToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New Title\",\"artist\":\"New Artist\",\"week\":\"2026-W53\",\"inWeeklyPlaylist\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("t1"))
+                .andExpect(jsonPath("$.title").value("New Title"))
+                .andExpect(jsonPath("$.artist").value("New Artist"))
+                .andExpect(jsonPath("$.week").value("2026-W53"))
+                .andExpect(jsonPath("$.inWeeklyPlaylist").value(true))
+                .andExpect(jsonPath("$.votes").value(1));
+
+        verify(googleSheetsService).updateRow(eq("Tracks!A2:I2"), anyList());
+    }
+
+    @Test
+    void updateTrackRejectsEmptyFieldsWith400() throws Exception {
+        mockMvc.perform(put("/api/admin/tracks/t1")
+                        .header("Authorization", "Bearer " + adminToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"   \",\"artist\":\"Artist\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void adminCanDeleteTrackAndItsVotes() throws Exception {
+        when(googleSheetsService.readRange("Tracks!A2:I")).thenReturn(List.of(
+                List.of("t1", "Track 1", "Artist 1", "222", "bob_user", "2026-W52", "FALSE", "2026-12-28T10:00:00Z", "2026-12-28T10:00:00Z")
+        ));
+        when(googleSheetsService.readRange("Votes!A2:F")).thenReturn(List.of(
+                List.of("v1", "t1", "111", "alice_admin", "2026-W52", "2026-12-28T11:00:00Z")
+        ));
+
+        mockMvc.perform(delete("/api/admin/tracks/t1")
+                        .header("Authorization", "Bearer " + adminToken.getToken()))
+                .andExpect(status().isNoContent());
+
+        verify(googleSheetsService).deleteRow("Votes", 1);
+        verify(googleSheetsService).deleteRow("Tracks", 1);
+    }
+
+    @Test
+    void adminCanListUpdateAndDeleteVotes() throws Exception {
+        when(googleSheetsService.readRange("Tracks!A2:I")).thenReturn(List.of(
+                List.of("t1", "One More Time", "Daft Punk", "222", "bob_user", "2026-W52", "TRUE", "2026-12-28T10:00:00Z", "2026-12-28T10:00:00Z"),
+                List.of("t2", "Around the World", "Daft Punk", "333", "charlie", "2026-W52", "FALSE", "2026-12-28T10:05:00Z", "2026-12-28T10:05:00Z")
+        ));
+        when(googleSheetsService.readRange("Votes!A2:F")).thenReturn(List.of(
+                List.of("v1", "t1", "111", "alice_admin", "2026-W52", "2026-12-28T11:00:00Z")
+        ));
+
+        mockMvc.perform(get("/api/admin/votes")
+                        .header("Authorization", "Bearer " + adminToken.getToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("v1"))
+                .andExpect(jsonPath("$[0].trackTitle").value("One More Time"))
+                .andExpect(jsonPath("$[0].voterUsername").value("alice_admin"));
+
+        mockMvc.perform(put("/api/admin/votes/v1")
+                        .header("Authorization", "Bearer " + adminToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"trackId\":\"t2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("v1"))
+                .andExpect(jsonPath("$.trackId").value("t2"))
+                .andExpect(jsonPath("$.trackTitle").value("Around the World"));
+
+        verify(googleSheetsService).updateRow(eq("Votes!A2:F2"), anyList());
+
+        mockMvc.perform(delete("/api/admin/votes/v1")
+                        .header("Authorization", "Bearer " + adminToken.getToken()))
+                .andExpect(status().isNoContent());
+
+        verify(googleSheetsService).deleteRow("Votes", 1);
+    }
+
+    @Test
+    void updateVoteRejectsDuplicateVoteWith409() throws Exception {
+        when(googleSheetsService.readRange("Tracks!A2:I")).thenReturn(List.of(
+                List.of("t1", "Track 1", "Artist 1", "222", "bob_user", "2026-W52", "TRUE", "2026-12-28T10:00:00Z", "2026-12-28T10:00:00Z"),
+                List.of("t2", "Track 2", "Artist 2", "333", "charlie", "2026-W52", "FALSE", "2026-12-28T10:05:00Z", "2026-12-28T10:05:00Z")
+        ));
+        when(googleSheetsService.readRange("Votes!A2:F")).thenReturn(List.of(
+                List.of("v1", "t1", "111", "alice_admin", "2026-W52", "2026-12-28T11:00:00Z"),
+                List.of("v2", "t2", "111", "alice_admin", "2026-W52", "2026-12-28T11:05:00Z")
+        ));
+
+        mockMvc.perform(put("/api/admin/votes/v1")
+                        .header("Authorization", "Bearer " + adminToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"trackId\":\"t2\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void nonAdminCannotAccessModerationEndpoints() throws Exception {
+        mockMvc.perform(put("/api/admin/tracks/t1")
+                        .header("Authorization", "Bearer " + userToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Hack\",\"artist\":\"Hack\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/votes")
+                        .header("Authorization", "Bearer " + userToken.getToken()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/admin/votes/v1")
+                        .header("Authorization", "Bearer " + userToken.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"trackId\":\"t2\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/admin/votes/v1")
+                        .header("Authorization", "Bearer " + userToken.getToken()))
+                .andExpect(status().isForbidden());
+    }
 }

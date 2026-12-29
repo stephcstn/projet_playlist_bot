@@ -3,6 +3,9 @@ package fr.univ_poitiers.projet_playlist.controller;
 import fr.univ_poitiers.projet_playlist.dto.RoleUpdateRequest;
 import fr.univ_poitiers.projet_playlist.dto.SheetUserDto;
 import fr.univ_poitiers.projet_playlist.dto.TrackDto;
+import fr.univ_poitiers.projet_playlist.dto.TrackUpdateRequest;
+import fr.univ_poitiers.projet_playlist.dto.VoteDto;
+import fr.univ_poitiers.projet_playlist.dto.VoteUpdateRequest;
 import fr.univ_poitiers.projet_playlist.dto.WeeklyPlaylistRequest;
 import fr.univ_poitiers.projet_playlist.service.SessionTokenService;
 import fr.univ_poitiers.projet_playlist.service.TrackService;
@@ -82,10 +85,76 @@ public class AdminController {
         }
     }
 
+    @PutMapping("/tracks/{trackId}")
+    public ResponseEntity<?> updateTrack(
+            @PathVariable String trackId,
+            @RequestBody TrackUpdateRequest request
+    ) throws IOException {
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Le corps de la requête est requis."));
+        }
+
+        try {
+            TrackDto updated = trackService.updateTrack(
+                    trackId,
+                    request.title(),
+                    request.artist(),
+                    request.week(),
+                    request.inWeeklyPlaylist()
+            );
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @DeleteMapping("/tracks/{trackId}")
     public ResponseEntity<?> deleteTrack(@PathVariable String trackId) throws IOException {
         try {
             trackService.deleteTrack(trackId);
+            return ResponseEntity.noContent().build();
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/votes")
+    public List<VoteDto> getAllVotes() throws IOException {
+        return trackService.getAllVotes();
+    }
+
+    @PutMapping("/votes/{voteId}")
+    public ResponseEntity<?> updateVote(
+            @PathVariable String voteId,
+            @RequestBody VoteUpdateRequest request
+    ) throws IOException {
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Le corps de la requête est requis."));
+        }
+
+        try {
+            VoteDto updated = trackService.updateVote(
+                    voteId,
+                    request.trackId(),
+                    request.voterUsername(),
+                    request.week()
+            );
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/votes/{voteId}")
+    public ResponseEntity<?> deleteVote(@PathVariable String voteId) throws IOException {
+        try {
+            trackService.deleteVote(voteId);
             return ResponseEntity.noContent().build();
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));

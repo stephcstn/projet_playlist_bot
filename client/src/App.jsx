@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { PlaylistPage } from "./pages/PlaylistPage";
+import { AdminPage } from "./pages/AdminPage";
 
 const API_URL = "http://localhost:8080";
 
@@ -75,6 +76,32 @@ function App() {
                                         Proposer & gérer mes morceaux
                                     </h2>
                                     <p className="text-slate-400">Formulaire d'édition à venir...</p>
+                                </section>
+                            ) : (
+                                <Navigate to="/" replace />
+                            )
+                        }
+                    />
+
+                    <Route
+                        path="/admin"
+                        element={
+                            user?.role?.toLowerCase() === "admin" ? (
+                                <AdminPage />
+                            ) : user ? (
+                                <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4">
+                                    <h2 className="text-xl font-bold text-red-400">
+                                        Accès refusé
+                                    </h2>
+                                    <p className="text-slate-300 text-sm">
+                                        Cette section est réservée aux administrateurs.
+                                    </p>
+                                    <Link
+                                        to="/playlist"
+                                        className="inline-block bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
+                                    >
+                                        Retour à la playlist
+                                    </Link>
                                 </section>
                             ) : (
                                 <Navigate to="/" replace />
