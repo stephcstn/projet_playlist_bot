@@ -16,12 +16,46 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.WeekFields;
 import java.util.UUID;
+import java.text.Normalizer;
+import java.util.Locale;
 
 @Service
 public class TrackService {
 
     @Autowired
     private GoogleSheetsService sheetsService;
+
+    private static final int VOTE_COL_TRACK_ID = 1;         // Colonne B (confirmé)
+    private static final int VOTE_COL_VOTER_DISCORD_ID = 2; // Colonne C (à vérifier dans Votes!A1:F1)
+
+    private final Object voteLock = new Object();
+
+    public record VoteResult(TrackDto track, String voteId) {}
+
+    public static class SelfVoteException extends RuntimeException {
+        public SelfVoteException(String message) {
+            super(message);
+        }
+    }
+
+    public static class DuplicateVoteException extends RuntimeException {
+        public DuplicateVoteException(String message) {
+            super(message);
+        }
+    }
+
+    public static class AmbiguousTrackException extends RuntimeException {
+        private final List<TrackDto> candidates;
+
+        public AmbiguousTrackException(String message, List<TrackDto> candidates) {
+            super(message);
+            this.candidates = candidates;
+        }
+
+        public List<TrackDto> getCandidates() {
+            return candidates;
+        }
+    }
 
     public List<TrackDto> getAllTracks() throws IOException {
         List<List<Object>> trackRows = sheetsService.readRange("Tracks!A2:I");
@@ -93,10 +127,13 @@ public class TrackService {
     }
 
     private Map<String, Long> loadVoteCounts() throws IOException {
-        List<List<Object>> voteRows = sheetsService.readRange("Votes!A2:F");
+        return countVotes(sheetsService.readRange("Votes!A2:F"));
+    }
+
+    private Map<String, Long> countVotes(List<List<Object>> voteRows) {
         Map<String, Long> voteCounts = new HashMap<>();
         for (List<Object> row : voteRows) {
-            String trackId = getCell(row, 1);
+            String trackId = getCell(row, VOTE_COL_TRACK_ID).trim();
             if (!trackId.isEmpty()) {
                 voteCounts.merge(trackId, 1L, Long::sum);
             }
@@ -162,5 +199,96 @@ public class TrackService {
 
     private String asText(String value) {
         return value == null ? "" : "'" + value;
+    }
+
+    public VoteResult voteForTrack(String query, String voterDiscordId, String voterUsername) throws IOException {
+        synchronized (voteLock) {
+            List<List<Object>> trackRows = sheetsService.readRange("Tracks!A2:I");
+            List<List<Object>> voteRows = sheetsService.readRange("Votes!A2:F");
+            Map<String, Long> voteCounts = countVotes(voteRows);
+
+            List<TrackDto> allTracks = trackRows.stream()
+                    .filter(row -> !getCell(row, 0).isEmpty())
+                    .map(row -> toTrackDto(row, voteCounts))
+                    .toList();
+
+            List<TrackDto> matches = findMatchingTracks(allTracks, query);
+            if (matches.isEmpty()) {
+                throw new NoSuchElementException("Aucun morceau trouvé pour : " + query);
+            }
+            if (matches.size() > 1) {
+                throw new AmbiguousTrackException(
+                        "Plusieurs morceaux correspondent à « " + query + " ». Relance la commande avec l'ID exact.",
+                        matches
+                );
+            }
+
+            TrackDto target = matches.get(0);
+            if (voterDiscordId.equals(target.proposerDiscordId().trim())) {
+                throw new SelfVoteException("Tu ne peux pas voter pour ton propre morceau.");
+            }
+
+            boolean alreadyVoted = voteRows.stream()
+                    .anyMatch(row -> target.id().equals(getCell(row, VOTE_COL_TRACK_ID).trim())
+                            && voterDiscordId.equals(getCell(row, VOTE_COL_VOTER_DISCORD_ID).trim()));
+            if (alreadyVoted) {
+                throw new DuplicateVoteException("Tu as déjà voté pour « " + target.title() + " ».");
+            }
+
+            String voteId = UUID.randomUUID().toString();
+            String now = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            // Ordre supposé de Votes!A:F : id, trackId, voterDiscordId, voterUsername, week, createdAt
+            List<Object> voteRow = List.of(
+                    asText(voteId),
+                    asText(target.id()),
+                    asText(voterDiscordId),
+                    asText(voterUsername),
+                    asText(target.week()),
+                    asText(now)
+            );
+            sheetsService.appendRow("Votes!A:F", voteRow);
+
+            TrackDto updatedTrack = new TrackDto(
+                    target.id(),
+                    target.title(),
+                    target.artist(),
+                    target.proposerDiscordId(),
+                    target.proposerUsername(),
+                    target.week(),
+                    target.inWeeklyPlaylist(),
+                    target.createdAt(),
+                    target.updatedAt(),
+                    target.votes() + 1
+            );
+            return new VoteResult(updatedTrack, voteId);
+        }
+    }
+
+    private List<TrackDto> findMatchingTracks(List<TrackDto> tracks, String rawQuery) {
+        String query = rawQuery.trim();
+        // 1. Correspondance sur l'id
+        List<TrackDto> byId = tracks.stream()
+                .filter(t -> t.id().equalsIgnoreCase(query))
+                .toList();
+        if (!byId.isEmpty()) {
+            return byId;
+        }
+        // 2. Correspondance sur le titre (sans casse ni accents)
+        String normalizedQuery = normalizeText(query);
+        List<TrackDto> exactTitle = tracks.stream()
+                .filter(t -> normalizeText(t.title()).equals(normalizedQuery))
+                .toList();
+        if (!exactTitle.isEmpty()) {
+            return exactTitle;
+        }
+        // 3. Correspondance partielle sur le titre
+        return tracks.stream()
+                .filter(t -> normalizeText(t.title()).contains(normalizedQuery))
+                .toList();
+    }
+    private String normalizeText(String value) {
+        if (value == null) return "";
+        String nfd = Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return nfd.replaceAll("\\p{M}", "");
     }
 }
