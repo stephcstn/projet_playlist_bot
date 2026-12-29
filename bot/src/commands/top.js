@@ -65,7 +65,7 @@ export function createTopCommand(prefix) {
                 const artist = track.artist || "Artiste inconnu";
                 const proposer = track.proposerUsername || "Inconnu";
                 const badge = track.inWeeklyPlaylist ? " · Playlist" : "";
-                return `${rank} **${title}**${artist}\n**${formatVotes(track.votes)}** · Proposé par **${proposer}**${badge}`;
+                return `${rank} **${title}** ${artist}\n**${formatVotes(track.votes)}** · Proposé par **${proposer}**${badge}`;
             });
 
             const titleBase = `Top ${topTracks.length} des morceaux les plus votés`;
