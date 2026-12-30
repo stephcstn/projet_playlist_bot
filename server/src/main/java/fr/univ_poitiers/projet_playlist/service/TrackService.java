@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -22,8 +24,8 @@ import java.util.UUID;
 @Service
 public class TrackService {
 
-    private static final int VOTE_COL_TRACK_ID = 1;         // Colonne B (confirmé)
-    private static final int VOTE_COL_VOTER_DISCORD_ID = 2; // Colonne C (à vérifier dans Votes!A1:F1)
+    private static final int VOTE_COL_TRACK_ID = 1;
+    private static final int VOTE_COL_VOTER_DISCORD_ID = 2; 
 
     private final Object voteLock = new Object();
 
@@ -47,6 +49,19 @@ public class TrackService {
     public static class VoteNotFoundException extends RuntimeException {
         public VoteNotFoundException(String message) {
             super(message);
+        }
+    }
+
+    public static class AmbiguousTrackException extends RuntimeException {
+        private final List<TrackDto> candidates;
+
+        public AmbiguousTrackException(String message, List<TrackDto> candidates) {
+            super(message);
+            this.candidates = candidates;
+        }
+
+        public List<TrackDto> getCandidates() {
+            return candidates;
         }
     }
 
@@ -236,6 +251,104 @@ public class TrackService {
                     updatedVotes
             );
         }
+    }
+
+    public VoteResult voteForTrack(String query, String voterDiscordId, String voterUsername) throws IOException {
+        String voterId = voterDiscordId.trim();
+
+        synchronized (voteLock) {
+            List<List<Object>> trackRows = sheetsService.readRange("Tracks!A2:I");
+            List<List<Object>> voteRows = sheetsService.readRange("Votes!A2:F");
+            Map<String, Long> voteCounts = countVotes(voteRows);
+
+            List<TrackDto> allTracks = trackRows.stream()
+                    .filter(row -> !getCell(row, 0).isEmpty())
+                    .map(row -> toTrackDto(row, voteCounts))
+                    .toList();
+
+            List<TrackDto> matches = findMatchingTracks(allTracks, query);
+            if (matches.isEmpty()) {
+                throw new NoSuchElementException("Aucun morceau trouvé pour : " + query);
+            }
+            if (matches.size() > 1) {
+                throw new AmbiguousTrackException(
+                        "Plusieurs morceaux correspondent à « " + query + " ». Relance la commande avec l'ID exact.",
+                        matches
+                );
+            }
+
+            TrackDto target = matches.get(0);
+            if (voterId.equals(target.proposerDiscordId().trim())) {
+                throw new SelfVoteException("Tu ne peux pas voter pour ton propre morceau.");
+            }
+
+            String cleanTargetId = target.id().trim();
+            boolean alreadyVoted = voteRows.stream()
+                    .anyMatch(row -> cleanTargetId.equals(getCell(row, VOTE_COL_TRACK_ID).trim())
+                            && voterId.equals(getCell(row, VOTE_COL_VOTER_DISCORD_ID).trim()));
+            if (alreadyVoted) {
+                throw new DuplicateVoteException("Tu as déjà voté pour « " + target.title() + " ».");
+            }
+
+            String voteId = UUID.randomUUID().toString();
+            String now = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            // Ordre supposé de Votes!A:F : id, trackId, voterDiscordId, voterUsername, week, createdAt
+            List<Object> voteRow = List.of(
+                    asText(voteId),
+                    asText(target.id()),
+                    asText(voterId),
+                    asText(voterUsername),
+                    asText(target.week()),
+                    asText(now)
+            );
+            sheetsService.appendRow("Votes!A:F", voteRow);
+
+            TrackDto updatedTrack = new TrackDto(
+                    target.id(),
+                    target.title(),
+                    target.artist(),
+                    target.proposerDiscordId(),
+                    target.proposerUsername(),
+                    target.week(),
+                    target.inWeeklyPlaylist(),
+                    target.createdAt(),
+                    target.updatedAt(),
+                    target.votes() + 1
+            );
+            return new VoteResult(updatedTrack, voteId);
+        }
+    }
+
+    private List<TrackDto> findMatchingTracks(List<TrackDto> tracks, String rawQuery) {
+        String query = rawQuery.trim();
+
+        // 1. Correspondance sur l'ID
+        List<TrackDto> byId = tracks.stream()
+                .filter(t -> t.id().equalsIgnoreCase(query))
+                .toList();
+        if (!byId.isEmpty()) {
+            return byId;
+        }
+
+        // 2. Correspondance sur le titre (sans casse ni accents)
+        String normalizedQuery = normalizeText(query);
+        List<TrackDto> exactTitle = tracks.stream()
+                .filter(t -> normalizeText(t.title()).equals(normalizedQuery))
+                .toList();
+        if (!exactTitle.isEmpty()) {
+            return exactTitle;
+        }
+
+        // 3. Correspondance partielle sur le titre
+        return tracks.stream()
+                .filter(t -> normalizeText(t.title()).contains(normalizedQuery))
+                .toList();
+    }
+
+    private String normalizeText(String value) {
+        if (value == null) return "";
+        String nfd = Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return nfd.replaceAll("\\p{M}", "");
     }
 
     private TrackDto findTrackById(List<List<Object>> trackRows, Map<String, Long> voteCounts, String targetId) {
