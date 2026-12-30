@@ -3,6 +3,8 @@ import { Link, NavLink } from "react-router-dom";
 const API_URL = "http://localhost:8080";
 
 export function Navbar({ user, onLogout }) {
+    const isAdmin = user?.role?.toLowerCase() === "admin";
+
     const linkClass = ({ isActive }) =>
         `px-3 py-1.5 rounded-md text-sm font-medium transition ${
             isActive
@@ -28,10 +30,21 @@ export function Navbar({ user, onLogout }) {
                         </NavLink>
                     )}
 
+                    {isAdmin && (
+                        <NavLink to="/admin" className={linkClass}>
+                            Admin
+                        </NavLink>
+                    )}
+
                     {user ? (
                         <div className="flex items-center gap-3 ml-2 pl-3 border-l border-slate-700">
-              <span className="text-sm text-indigo-400 font-medium">
+              <span className="text-sm text-indigo-400 font-medium flex items-center gap-2">
                 {user.username}
+                {isAdmin && (
+                    <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full text-xs font-semibold">
+                        Admin
+                    </span>
+                )}
               </span>
                             <button
                                 onClick={onLogout}
