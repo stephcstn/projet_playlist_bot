@@ -3,6 +3,7 @@ import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { PlaylistPage } from "./pages/PlaylistPage";
 import { ModifierPage } from "./pages/ModifierPage";
+import { WeeklyPlaylistAdmin } from "./components/WeeklyPlaylistAdmin";
 
 const API_URL = "http://localhost:8080";
 
@@ -72,6 +73,32 @@ function App() {
                         element={
                             user ? (
                                 <ModifierPage user={user} />
+                            ) : (
+                                <Navigate to="/" replace />
+                            )
+                        }
+                    />
+
+                    <Route
+                        path="/admin"
+                        element={
+                            user?.role?.toLowerCase() === "admin" ? (
+                                <WeeklyPlaylistAdmin />
+                            ) : user ? (
+                                <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4">
+                                    <h2 className="text-xl font-bold text-red-400">
+                                        Accès refusé
+                                    </h2>
+                                    <p className="text-slate-300 text-sm">
+                                        Cette section est réservée aux administrateurs.
+                                    </p>
+                                    <Link
+                                        to="/playlist"
+                                        className="inline-block bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
+                                    >
+                                        Retour à la playlist
+                                    </Link>
+                                </section>
                             ) : (
                                 <Navigate to="/" replace />
                             )
