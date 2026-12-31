@@ -1,4 +1,63 @@
-name: bot-ci.yml
+name: Bot CI (Node.js)
+
 on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'bot/**'
+      - '.github/workflows/bot-ci.yml'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'bot/**'
+      - '.github/workflows/bot-ci.yml'
+
+permissions:
+  contents: read
 
 jobs:
+  lint-and-test:
+    name: Lint & Tests (Bot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: bot/package-lock.json
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Tests
+        run: npm test --if-present
+
+  vulnerability-scan:
+    name: Trivy Dependency Scan (Bot)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan de vulnérabilités (bot/package-lock.json)
+        uses: aquasecurity/trivy-action@4443afacf0ed5869ea54462418ba06d9aaecdc0d # v0.77.0
+        with:
+          scan-type: 'fs'
+          scan-ref: 'bot'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: true
