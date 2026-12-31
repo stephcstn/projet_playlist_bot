@@ -45,7 +45,7 @@ jobs:
         run: npm run build
 
   vulnerability-scan:
-    name: Trivy Dependency Scan (Server)
+    name: Trivy Dependency Scan (Client)
     runs-on: ubuntu-latest
     steps:
       - name: Récupération du code
