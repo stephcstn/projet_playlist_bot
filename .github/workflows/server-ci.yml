@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: server/pom.xml
 
       - name: Build et tests (Maven)
-        run: ./mvnw -B verify
+        run: ./mvnw -B verify -Dspring.profiles.active=test
 
   vulnerability-scan:
     name: Trivy Dependency Scan (Server)
