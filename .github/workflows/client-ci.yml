@@ -1,4 +1,63 @@
-name: client-ci.yml
+name: Client CI (React Vite)
+
 on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'client/**'
+      - '.github/workflows/client-ci.yml'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'client/**'
+      - '.github/workflows/client-ci.yml'
+
+permissions:
+  contents: read
 
 jobs:
+  build-and-lint:
+    name: Build & Lint (React Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint --if-present
+
+      - name: Build (Vite)
+        run: npm run build
+
+  vulnerability-scan:
+    name: Trivy Dependency Scan (Server)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan de vulnérabilités (server/pom.xml)
+        uses: aquasecurity/trivy-action@4443afacf0ed5869ea54462418ba06d9aaecdc0d # v0.77.0
+        with:
+          scan-type: 'fs'
+          scan-ref: 'client'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: true
